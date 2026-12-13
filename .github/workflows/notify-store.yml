@@ -1,0 +1,37 @@
+# Мгновенная пересборка каталога после релиза.
+#
+# Скопируй этот файл в .github/workflows/notify-store.yml репозитория приложения.
+# Затем добавь секрет STORE_TOKEN (Settings → Secrets and variables → Actions):
+#   fine-grained PAT, доступ только к R3G1ST/apps, право Contents: read and write.
+#
+# Пока секрет не задан, workflow ничего не делает и не падает.
+
+name: Notify R3 Store
+
+on:
+  release:
+    types: [published, edited, deleted]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  notify:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Dispatch store rebuild
+        env:
+          STORE_TOKEN: ${{ secrets.STORE_TOKEN }}
+        run: |
+          if [ -z "$STORE_TOKEN" ]; then
+            echo "STORE_TOKEN не задан — каталог обновится по расписанию"
+            exit 0
+          fi
+
+          curl -sS -X POST \
+            -H "Authorization: Bearer $STORE_TOKEN" \
+            -H "Accept: application/vnd.github+json" \
+            -H "X-GitHub-Api-Version: 2022-11-28" \
+            https://api.github.com/repos/R3G1ST/apps/dispatches \
+            -d '{"event_type":"app-release"}'
